@@ -138,3 +138,16 @@ dist
 .pnp.*
 
 temp/
+
+# Windows
+Thumbs.db
+desktop.ini
+ehthumbs.db
+
+# Claude Code local settings (may contain machine-specific paths or permissions)
+.claude/settings.local.json
+.claude/*.local.*
+
+# Screenshots and attachment test files
+*.preview.jpg
+screenshots/
