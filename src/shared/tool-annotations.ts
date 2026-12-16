@@ -23,6 +23,14 @@ const ADDITIVE_ANNOTATIONS = {
   destructiveHint: false,
 } as const satisfies ToolAnnotations;
 
+/** Tools that only act on the local machine (e.g. writing a screenshot file). */
+const LOCAL_WRITE_ANNOTATIONS = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  idempotentHint: false,
+  openWorldHint: false,
+} as const satisfies ToolAnnotations;
+
 const TOOL_ANNOTATIONS: Readonly<Record<string, ToolAnnotations>> = {
   advsec_download_sarif: READ_ONLY_ANNOTATIONS,
   advsec_get_alert_details: READ_ONLY_ANNOTATIONS,
@@ -61,11 +69,14 @@ const TOOL_ANNOTATIONS: Readonly<Record<string, ToolAnnotations>> = {
   wiki_upsert_page: MUTATING_ANNOTATIONS,
   wit_backlog: MUTATING_ANNOTATIONS,
   wit_query: READ_ONLY_ANNOTATIONS,
+  wit_screenshot_capture: LOCAL_WRITE_ANNOTATIONS,
   wit_work_item: READ_ONLY_ANNOTATIONS,
   wit_work_item_attachment: READ_ONLY_ANNOTATIONS,
+  wit_work_item_attachment_add_file: ADDITIVE_ANNOTATIONS,
   wit_work_item_attachment_link: ADDITIVE_ANNOTATIONS,
   wit_work_item_attachment_upload: ADDITIVE_ANNOTATIONS,
   wit_work_item_comment_write: MUTATING_ANNOTATIONS,
+  wit_work_item_create_with_evidence: ADDITIVE_ANNOTATIONS,
   wit_work_item_link_write: MUTATING_ANNOTATIONS,
   wit_work_item_write: MUTATING_ANNOTATIONS,
   work: READ_ONLY_ANNOTATIONS,

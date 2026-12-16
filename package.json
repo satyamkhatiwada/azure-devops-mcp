@@ -1,15 +1,18 @@
 {
-  "name": "@azure-devops/mcp",
+  "name": "azure-devops-mcp-evidence",
   "version": "2.11.1",
-  "mcpName": "microsoft.com/azure-devops",
-  "description": "MCP server for interacting with Azure DevOps",
+  "mcpName": "io.github.satyamkhatiwada/azure-devops-mcp",
+  "description": "Fork of Microsoft's Azure DevOps MCP server that adds screenshot capture and one-step bug/task creation with attachments",
   "license": "MIT",
-  "author": "Microsoft Corporation",
-  "homepage": "https://github.com/microsoft/azure-devops-mcp",
-  "bugs": "https://github.com/microsoft/azure-devops-mcp/issues",
+  "author": "satyamkhatiwada",
+  "contributors": [
+    "Microsoft Corporation (original azure-devops-mcp)"
+  ],
+  "homepage": "https://github.com/satyamkhatiwada/azure-devops-mcp",
+  "bugs": "https://github.com/satyamkhatiwada/azure-devops-mcp/issues",
   "repository": {
     "type": "git",
-    "url": "https://github.com/microsoft/azure-devops-mcp.git"
+    "url": "https://github.com/satyamkhatiwada/azure-devops-mcp.git"
   },
   "type": "module",
   "bin": {

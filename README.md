@@ -1,214 +1,163 @@
-# Azure DevOps MCP Server
+# Azure DevOps MCP: Screenshots & One-Step Bug Reporting
 
-> [!IMPORTANT]
-> We recommend using the [Remote MCP Server](https://learn.microsoft.com/en-us/azure/devops/mcp-server/remote-mcp-server) instead of this local server. It requires no installation and gets new features first.
->
-> [Learn more](#remote-mcp-server-recommended)
+Raise bugs and tasks in Azure DevOps by describing them to Claude (or any MCP client). Claude looks at your screenshot, writes the title and repro steps, creates the work item and attaches the image, in one step.
 
-This project gives AI agents access to Azure DevOps through the Model Context Protocol (MCP). Use the hosted remote server for the simplest setup, or run the local server when you need a `stdio` connection.
+> **Fork notice:** this is a fork of Microsoft's [Azure DevOps MCP Server](https://github.com/microsoft/azure-devops-mcp) (MIT License). Every original tool is included unchanged; this fork adds the screenshot and attachment tools below. It is **not** an official Microsoft project. See [NOTICE.md](NOTICE.md) for credits and the list of changes, and [README.upstream.md](README.upstream.md) for Microsoft's original documentation of all other tools.
 
-## Table of Contents
+## Table of contents
 
-1. [Overview](#overview)
-2. [Design](#design)
-3. [Remote MCP Server (Recommended)](#remote-mcp-server-recommended)
-4. [Supported Tools](#supported-tools)
-5. [Local MCP Server Installation (Optional)](#local-mcp-server-installation-optional)
-6. [Using Domains (Local Server)](#using-domains-local-server)
-7. [Project and Team Defaults (Local Server)](#project-and-team-defaults-local-server)
-8. [Troubleshooting](#troubleshooting)
-9. [Examples and Best Practices](#examples-and-best-practices)
-10. [Frequently Asked Questions](#frequently-asked-questions)
-11. [Contributing](#contributing)
+1. [What it adds](#what-it-adds)
+2. [Example prompts](#example-prompts)
+3. [Requirements](#requirements)
+4. [Install](#install)
+5. [Connect it to Claude](#connect-it-to-claude)
+6. [Sign-in](#sign-in)
+7. [Taking screenshots](#taking-screenshots)
+8. [Settings](#settings)
+9. [Security](#security)
+10. [Development](#development)
+11. [Staying up to date with Microsoft's version](#staying-up-to-date-with-microsofts-version)
+12. [Credits and license](#credits-and-license)
 
-## Overview
+## What it adds
 
-The Azure DevOps MCP Server brings Azure DevOps context to your agents. Try prompts like:
+| Tool                                 | What it does                                                                                                                                                                                                                                                             |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `wit_screenshot_capture`             | Takes a screenshot (whole screen, main monitor, one window by its title, or an area) and saves it as a PNG. Claude gets a small preview to look at. With `target: "latest"` it instead picks up the newest screenshot **you** took (Win+Shift+S, PrtScn, Snipping Tool). |
+| `wit_work_item_create_with_evidence` | Creates a Bug, Task, User Story, Issue, … in **one call**: title, repro steps or description (Markdown), any fields (priority, severity, assignee, tags, area, iteration), optional parent, plus attached files, with images shown inline.                               |
+| `wit_work_item_attachment_add_file`  | Attaches local files (screenshots, logs) to an existing work item.                                                                                                                                                                                                       |
 
-- "List my ADO projects"
-- "List ADO Builds for 'Contoso'"
-- "List ADO Repos for 'Contoso'"
-- "List test plans for 'Contoso'"
-- "List teams for project 'Contoso'"
-- "List iterations for project 'Contoso'"
-- "List my work items for project 'Contoso'"
-- "List work items in current iteration for 'Contoso' project and 'Contoso Team'"
-- "List all wikis in the 'Contoso' project"
-- "Create a wiki page '/Architecture/Overview' with content about system design"
-- "Update the wiki page '/Getting Started' with new onboarding instructions"
-- "Get the content of the wiki page '/API/Authentication' from the Documentation wiki"
+**Why not Microsoft's built-in upload tool?** `wit_work_item_attachment_upload` needs the file sent as base64 text through the AI model, which costs many tokens for a screenshot. These tools read files straight from disk, so the image never passes through the model again.
 
-## Design
+Everything else (work items, queries, boards, repos, pipelines, wikis, test plans, search) comes from Microsoft's server and works as documented in [README.upstream.md](README.upstream.md).
 
-Each tool handles a focused Azure DevOps task. The server provides a thin layer over the REST APIs, while the AI agent handles higher-level reasoning.
+## Example prompts
 
-## Remote MCP Server (Recommended)
+- "I just took a screenshot. Raise a bug in **Payroll**: the Save button returns a 500 error on the employee form. Priority 2, assign it to me."
+- "Screenshot the Chrome window, then create a task to fix the misaligned header under story 1234."
+- "Attach my latest screenshot to bug 5678 with the comment 'still happening on staging'."
+- "Take a screenshot in 5 seconds and log a bug for whatever error is on screen."
 
-For complete instructions, see the [Remote MCP Server onboarding documentation](https://learn.microsoft.com/en-us/azure/devops/mcp-server/remote-mcp-server?view=azure-devops).
+## Requirements
 
-The remote server will eventually replace the local server. The local server remains supported, but new development will focus on the remote server. Existing local server users should begin planning their migration.
+- [Node.js](https://nodejs.org/) 20 or newer
+- An Azure DevOps organization and an account with permission to create work items (free **Stakeholder** access is enough)
+- An MCP client such as Claude Code or Claude Desktop
 
-If you encounter issues with tools, need support, or have a feature request, you can report an issue using the [Remote MCP Server issue template](https://github.com/microsoft/azure-devops-mcp/issues/new?template=remote-mcp-server-issue.md). During the preview period, we will track Remote MCP Server issues through this repository.
+## Install
 
-### Quick Start
-
-Create `.vscode/mcp.json` in your project and add this configuration. Replace `{organization}` with your Azure DevOps organization name.
-
-```json
-{
-  "servers": {
-    "ado-remote-mcp": {
-      "url": "https://mcp.dev.azure.com/{organization}",
-      "type": "http"
-    }
-  },
-  "inputs": []
-}
+```bash
+git clone https://github.com/satyamkhatiwada/azure-devops-mcp.git
+cd azure-devops-mcp
+npm install
+npm run build
 ```
 
-See the [remote server configuration documentation](https://learn.microsoft.com/en-us/azure/devops/mcp-server/remote-mcp-server?view=azure-devops#mcpjson-configuration) for more options.
+If the build fails with `Cannot find module '@azure/msal-node-extensions'`, that optional package was skipped during install. Install it and build again:
 
-After saving `.vscode/mcp.json`, start the server from the MCP view in VS Code, then run a prompt like `List ADO projects`.
+```bash
+npm install --no-save --ignore-scripts @azure/msal-node-extensions@5.3.5
+npm run build
+```
 
-## Supported Tools
+## Connect it to Claude
 
-See the [Available Tools](https://learn.microsoft.com/en-us/azure/devops/mcp-server/remote-mcp-server?view=azure-devops#available-tools) documentation for the complete list of available remote tools.
+Replace `<your-org>` with your organization name (the part after `dev.azure.com/`) and use the full path to `dist/index.js`.
 
-For the complete list of local tools, see [TOOLSET.md](./docs/TOOLSET.md).
+**Claude Code**
 
-## Local MCP Server Installation (Optional)
+```bash
+claude mcp add azure-devops -- node "C:/path/to/azure-devops-mcp/dist/index.js" <your-org> -d core work work-items
+```
 
-> [!IMPORTANT]
-> Start with the Remote MCP Server first. Use the local MCP Server only if your scenario specifically requires a local `stdio` setup.
-
-These steps use Visual Studio Code and GitHub Copilot. For other supported clients, including Visual Studio 2022, Codex, Claude Code, Cursor, OpenCode, and Kilo Code, see the [getting started guide](./docs/GETTINGSTARTED.md).
-
-### Prerequisites
-
-1. Install [VS Code](https://code.visualstudio.com/download) or [VS Code Insiders](https://code.visualstudio.com/insiders).
-2. Install [Node.js 20 or later](https://nodejs.org/en/download).
-3. Open your project in VS Code.
-
-### Installation
-
-#### Install from npm
-
-1. Create `.vscode/mcp.json` in your project.
-2. Add this configuration:
+**Claude Desktop**: add this to `claude_desktop_config.json` (Windows: `%APPDATA%\Claude\claude_desktop_config.json`, macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`), then restart Claude Desktop:
 
 ```json
 {
-  "servers": {
-    "ado": {
-      "type": "stdio",
-      "command": "npx",
-      "args": ["-y", "@azure-devops/mcp", "{organization}"]
+  "mcpServers": {
+    "azure-devops": {
+      "command": "node",
+      "args": ["C:/path/to/azure-devops-mcp/dist/index.js", "<your-org>", "-d", "core", "work", "work-items"]
     }
   }
 }
 ```
 
-3. Save the file, then start the `ado` server from the MCP view in VS Code.
-4. Open GitHub Copilot Chat and switch to [Agent mode](https://code.visualstudio.com/blogs/2025/02/24/introducing-copilot-agent-mode).
-5. Select the Azure DevOps tools, then try a prompt such as `List ADO projects`.
-6. When prompted, sign in with a Microsoft account that has access to the selected Azure DevOps organization.
+`-d core work work-items` loads only the tools needed for work items, which keeps the tool list (and token use) small. Leave it out to load every domain.
 
-To use nightly builds, replace `@azure-devops/mcp` with `@azure-devops/mcp@next` in the configuration.
+The server runs on **your** computer and your sign-in stays on your computer. It is not stored in your Claude account, so people who share a Claude account do not share each other's Azure DevOps access.
 
-For better tool selection, add `.github/copilot-instructions.md` to your project with this instruction:
+## Sign-in
 
-```text
-This project uses Azure DevOps. Always check whether the Azure DevOps MCP server has a tool relevant to the user's request.
+The first time a tool is used, a browser window opens so you can sign in with your Microsoft account. No password or personal access token is stored in any config file.
+
+- If your computer is signed into a different work account than the one used for Azure DevOps, add `--tenant <tenant-id>` after `<your-org>`.
+- Other sign-in methods (`azcli`, `env`, `pat`) work as described in [README.upstream.md](README.upstream.md).
+
+## Taking screenshots
+
+**Automatic capture** (`target` = `screen`, `primary`, `window` or `region`):
+
+- **Windows:** uses PowerShell and .NET. `window` finds a window whose title contains your text (e.g. `Chrome`, `Excel`, or a page title) and brings it to the front first.
+- **macOS:** uses `screencapture` (`screen`, `primary`, `region`). Give your terminal or Claude app _Screen Recording_ permission.
+- **Linux:** uses `grim`, `gnome-screenshot` or ImageMagick (`screen` only).
+
+**Antivirus blocking capture.** Some security software (e.g. company-managed Microsoft Defender) blocks scripts that capture the screen. The tool then says so clearly. Do **not** disable your security software. Use the manual way:
+
+1. Press **Win+Shift+S** (or **Win+PrtScn**) and capture the problem. Windows saves it to `Pictures\Screenshots`.
+2. Tell Claude: _"I just took a screenshot, raise a bug …"_. It uses `target: "latest"` to pick up the newest image (by default saved in the last 30 minutes).
+
+`latest` looks in: the tool's own screenshot folder, `Pictures\Screenshots` (including OneDrive's), your Desktop, and any folders in `AZDO_MCP_SCREENSHOT_SOURCE_DIRS`. The Snipping Tool saves to `Pictures\Screenshots` automatically when "Automatically save screenshots" is on in its settings.
+
+## Settings
+
+Optional environment variables (folder lists are separated by `;` on Windows and `:` on macOS/Linux):
+
+| Variable                          | Default                               | Purpose                                                      |
+| --------------------------------- | ------------------------------------- | ------------------------------------------------------------ |
+| `AZDO_MCP_SCREENSHOT_DIR`         | `<temp>/azure-devops-mcp/screenshots` | Where automatic screenshots are saved.                       |
+| `AZDO_MCP_SCREENSHOT_SOURCE_DIRS` | _(none)_                              | Extra folders where `latest` looks for your own screenshots. |
+| `AZDO_MCP_ATTACHMENT_DIRS`        | _(none)_                              | Extra folders files may be attached from.                    |
+
+With Claude Code, pass them with `-e`, for example:
+
+```bash
+claude mcp add azure-devops -e AZDO_MCP_ATTACHMENT_DIRS="C:/Users/me/Documents/bug-logs" -- node "C:/path/to/azure-devops-mcp/dist/index.js" <your-org>
 ```
 
-## Using Domains (Local Server)
+## Security
 
-The local server includes many tools. Domains let you load only the tool groups you need, which keeps the tool list manageable and helps clients with tool limits. Available domains are `core`, `work`, `work-items`, `search`, `test-plans`, `repositories`, `wiki`, `pipelines`, and `advanced-security`.
+- **Attachments are limited to known folders:** the screenshot folders above, the folder the server runs in, and `AZDO_MCP_ATTACHMENT_DIRS`. Anything else (for example SSH keys or credential files) is refused, even if the AI asks for it. Maximum file size is 60 MB.
+- **Screenshots show whatever is on screen.** Close or hide sensitive windows before capturing, and check the preview before the bug is created.
+- **Screenshots stay local** until you ask for them to be attached. Delete old ones from the screenshot folder when you no longer need them.
+- **Sign-in tokens** are handled by Microsoft's authentication libraries, exactly as in the original server.
 
-Add `-d` followed by the domains to the server arguments. For example, this configuration loads only work item-related tools:
+## Development
 
-```json
-{
-  "servers": {
-    "ado_with_filtered_domains": {
-      "type": "stdio",
-      "command": "npx",
-      "args": ["-y", "@azure-devops/mcp", "{organization}", "-d", "core", "work", "work-items"]
-    }
-  }
-}
+```bash
+npm run build          # compile to dist/
+npm test               # run all tests
+npm run eslint         # lint
+npm run format         # format with Prettier
+npm run validate-tools # check tool and parameter names
 ```
 
-Always include `core` so the agent can retrieve project information.
+The fork's code lives in [`src/tools/evidence.ts`](src/tools/evidence.ts), with tests in [`test/src/tools/evidence.test.ts`](test/src/tools/evidence.test.ts). Changes to Microsoft's files are kept to a few lines (see [NOTICE.md](NOTICE.md)) so that merging their updates stays easy.
 
-> If you omit `-d`, the server loads all domains.
+## Staying up to date with Microsoft's version
 
-## Project and Team Defaults (Local Server)
-
-Set default Azure DevOps project and team values in `.vscode/mcp.json` so tools can skip selection prompts.
-
-### Example `.vscode/mcp.json`
-
-```json
-{
-  "servers": {
-    "ado": {
-      "type": "stdio",
-      "command": "npx",
-      "args": ["-y", "@azure-devops/mcp", "{organization}", "--authentication", "azcli"],
-      "env": {
-        "ado_mcp_project": "Contoso",
-        "ado_mcp_team": "Fabrikam Team"
-      }
-    }
-  }
-}
+```bash
+git remote add upstream https://github.com/microsoft/azure-devops-mcp.git   # once
+git fetch upstream
+git merge upstream/main
+npm install && npm run build && npm test
 ```
 
-## Troubleshooting
+Conflicts, if any, are usually limited to `src/tools.ts` and `src/shared/tool-annotations.ts`.
 
-See the [Troubleshooting guide](./docs/TROUBLESHOOTING.md) for help with common issues and logging.
+## Credits and license
 
-## Examples
+- Original **Azure DevOps MCP Server** © Microsoft Corporation, MIT License: https://github.com/microsoft/azure-devops-mcp
+- Screenshot and attachment additions © 2026 satyamkhatiwada, MIT License
 
-See the [examples](./docs/EXAMPLES.md) for sample prompts.
-
-## Frequently Asked Questions
-
-For answers to common questions about the Azure DevOps MCP Server, see the [Frequently Asked Questions](./docs/FAQ.md).
-
-## Contributing
-
-We welcome contributions. During preview, file issues for bugs, enhancements, or documentation improvements.
-
-See our [Contributions Guide](./CONTRIBUTING.md) for:
-
-- Development setup
-- Adding new tools
-- Code style and testing
-- Pull request process
-
-Read the [Contributions Guide](./CONTRIBUTING.md) before creating a pull request.
-
-## Code of Conduct
-
-This project follows the [Microsoft Open Source Code of Conduct](https://opensource.microsoft.com/codeofconduct/).
-For questions, see the [FAQ](https://opensource.microsoft.com/codeofconduct/faq/) or contact [open@microsoft.com](mailto:open@microsoft.com).
-
-## Hall of Fame
-
-Thanks to all contributors who make this project awesome! ❤️
-
-[![Contributors](https://contrib.rocks/image?repo=microsoft/azure-devops-mcp)](https://github.com/microsoft/azure-devops-mcp/graphs/contributors)
-
-> Generated with [contrib.rocks](https://contrib.rocks)
-
-## License
-
-Licensed under the [MIT License](./LICENSE.md).
-
----
-
-_Trademarks: This project may include trademarks or logos for Microsoft or third parties. Use of Microsoft trademarks or logos must follow [Microsoft’s Trademark & Brand Guidelines](https://www.microsoft.com/en-us/legal/intellectualproperty/trademarks/usage/general). Third-party trademarks are subject to their respective policies._
-
-<!-- version: 2023-04-07 [Do not delete this line, it is used for analytics that drive template improvements] -->
+See [LICENSE.md](LICENSE.md) and [NOTICE.md](NOTICE.md). This project is not affiliated with or endorsed by Microsoft. Azure DevOps is a trademark of Microsoft Corporation.

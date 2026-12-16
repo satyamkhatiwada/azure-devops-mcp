@@ -26,12 +26,23 @@ export default tseslint.config(
   // Copyright
   {
     files: ["src/**/*.ts"],
-    ignores: ["src/index.ts"],
+    ignores: ["src/index.ts", "src/tools/evidence.ts"],
     plugins: {
       header: pluginHeader,
     },
     rules: {
       "header/header": ["error", "line", [" Copyright (c) Microsoft Corporation.", " Licensed under the MIT License."], 2],
+    },
+  },
+
+  // Copyright for files added in this fork
+  {
+    files: ["src/tools/evidence.ts"],
+    plugins: {
+      header: pluginHeader,
+    },
+    rules: {
+      "header/header": ["error", "line", [" Copyright (c) 2026 satyamkhatiwada.", " Licensed under the MIT License."], 2],
     },
   },
 

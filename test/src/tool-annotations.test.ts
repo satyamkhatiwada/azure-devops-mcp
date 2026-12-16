@@ -22,14 +22,19 @@ const MUTATING_TOOL_NAMES = [
   "testplan_test_suite_write",
   "wiki_upsert_page",
   "wit_backlog",
+  "wit_screenshot_capture",
+  "wit_work_item_attachment_add_file",
   "wit_work_item_attachment_link",
   "wit_work_item_attachment_upload",
   "wit_work_item_comment_write",
+  "wit_work_item_create_with_evidence",
   "wit_work_item_link_write",
   "wit_work_item_write",
   "work_capacity_write",
   "work_iteration_write",
 ];
+
+const LOCAL_TOOL_NAMES = ["wit_screenshot_capture"];
 
 describe("tool annotations", () => {
   it("defines annotations for every tool declared in source", () => {
@@ -39,7 +44,7 @@ describe("tool annotations", () => {
       .flatMap((fileName) => extractToolNames(readFileSync(join(toolsDirectory, fileName), "utf8")))
       .sort();
 
-    expect(declaredNames).toHaveLength(47);
+    expect(declaredNames).toHaveLength(50);
     expect(declaredNames).toEqual(Object.keys(TOOL_ANNOTATIONS).sort());
   });
 
@@ -57,13 +62,13 @@ describe("tool annotations", () => {
     const registeredNames = registrations.map(([name]) => name).sort();
     const annotatedNames = Object.keys(TOOL_ANNOTATIONS).sort();
 
-    expect(registrations).toHaveLength(47);
-    expect(new Set(registeredNames).size).toBe(47);
+    expect(registrations).toHaveLength(50);
+    expect(new Set(registeredNames).size).toBe(50);
     expect(registeredNames).toEqual(annotatedNames);
 
     for (const [name, annotations] of registrations) {
       expect(annotations).toEqual(TOOL_ANNOTATIONS[name]);
-      expect(annotations.openWorldHint).toBe(true);
+      expect(annotations.openWorldHint).toBe(!LOCAL_TOOL_NAMES.includes(name));
       expect(annotations.readOnlyHint).toBe(!MUTATING_TOOL_NAMES.includes(name));
     }
   });
